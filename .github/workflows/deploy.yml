@@ -1,16 +1,17 @@
 name: Deploy to GitHub Pages
 
+# The Wallet Capability Viewer moved to https://wallets.webuildconsortium.eu/. What this publishes is no longer
+# the app but a redirect (redirect/), so every address people hold for the old site, with its
+# ?id= or ?view=, lands on the same address there. The 2025 CSV stays published at its old
+# address, unchanged.
 on:
   push:
     branches:
       - main
     paths:
-      # The published site is built entirely from wallet-capabilities/.
-      # Changes elsewhere in the repo (root README, guidance/, feedback/)
-      # cannot affect the build, so they must not trigger a republish.
-      - 'wallet-capabilities/**'
+      - 'redirect/**'
+      - 'wallet-capabilities/public/wallet capabilities.csv'
       - '.github/workflows/deploy.yml'
-  # Manual redeploy, e.g. to republish after a change this filter skips.
   workflow_dispatch:
 
 permissions:
@@ -31,9 +32,17 @@ jobs:
           cache: 'npm'
           cache-dependency-path: wallet-capabilities/package-lock.json
 
+      # Only for the locked gh-pages tool, which publishes to the gh-pages branch as before.
       - name: Install dependencies
         working-directory: ./wallet-capabilities
         run: npm ci
+
+      - name: Gather what is published
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/site"
+          cp redirect/index.html redirect/404.html "$RUNNER_TEMP/site/"
+          cp "wallet-capabilities/public/wallet capabilities.csv" "$RUNNER_TEMP/site/"
 
       - name: Deploy to gh-pages
         working-directory: ./wallet-capabilities
@@ -41,6 +50,6 @@ jobs:
           git remote set-url origin https://git:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          npm run deploy
+          npx gh-pages --nojekyll -m "Redirect to https://wallets.webuildconsortium.eu/" -d "$RUNNER_TEMP/site"
         env:
           CACHE_DIR: ${{ runner.temp }}/.gh-pages-cache
